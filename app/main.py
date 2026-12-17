@@ -7,9 +7,14 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import health, predict
+from app.api import health, insights, predict
 from app.core.config import settings
-from app.ml.loader import FEATURE_NAMES, QUICK_FEATURE_NAMES, load_model
+from app.ml.loader import (
+    FEATURE_NAMES,
+    QUICK_FEATURE_NAMES,
+    load_metrics,
+    load_model,
+)
 
 logging.basicConfig(
     level=settings.log_level,
@@ -25,6 +30,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     app.state.quick_model = load_model(
         settings.quick_model_path, label, QUICK_FEATURE_NAMES
     )
+    app.state.metrics = load_metrics(settings.metrics_path)
     yield
 
 
@@ -56,3 +62,4 @@ def invalid_input(request: Request, error: RequestValidationError) -> JSONRespon
 
 app.include_router(health.router, prefix="/api")
 app.include_router(predict.router, prefix="/api")
+app.include_router(insights.router, prefix="/api")

@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     cors_origins: list[str] = ["http://localhost:5173"]  # Vite dev server
     model_path: Path = BASE_DIR / "models" / "breastcare_pipeline.joblib"
     quick_model_path: Path = BASE_DIR / "models" / "breastcare_quick_pipeline.joblib"
+    metrics_path: Path = BASE_DIR / "models" / "breastcare_metrics.json"
     malignant_label: str = "M"  # the label that means malignant in the model
 
 

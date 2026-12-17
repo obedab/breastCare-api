@@ -7,7 +7,7 @@ import pytest
 from app.core.config import BASE_DIR
 from app.ml.loader import FEATURE_NAMES, QUICK_FEATURE_NAMES, load_model
 from app.schemas.prediction import EXAMPLE, QUICK_EXAMPLE, QuickFeatures, TumorFeatures
-from app.services.prediction import predict_one
+from app.services.prediction import predict_many
 
 MODELS_DIR = BASE_DIR / "models"
 
@@ -17,7 +17,7 @@ def test_full_model_works():
     model = load_model(path, "M", FEATURE_NAMES)
 
     assert model.status == "ready"
-    assert predict_one(model, TumorFeatures(**EXAMPLE)).prediction == "Malignant"
+    assert predict_many(model, [TumorFeatures(**EXAMPLE)])[0].prediction == "Malignant"
 
 
 def test_quick_model_works():
@@ -25,7 +25,7 @@ def test_quick_model_works():
     model = load_model(path, "M", QUICK_FEATURE_NAMES)
 
     assert model.status == "ready"
-    assert predict_one(model, QuickFeatures(**QUICK_EXAMPLE)).features_used == 10
+    assert predict_many(model, [QuickFeatures(**QUICK_EXAMPLE)])[0].prediction == "Benign"
 
 
 @pytest.mark.parametrize(("key", "count"), [("full", 30), ("quick", 10)])

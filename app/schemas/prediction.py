@@ -2,6 +2,11 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+DISCLAIMER = (
+    "Experimental machine-learning output for education only. "
+    "It is not a medical diagnosis."
+)
+
 # Sizes must be above 0. Other measurements can really be 0 in the dataset.
 Positive = Annotated[float, Field(gt=0, allow_inf_nan=False)]
 NonNegative = Annotated[float, Field(ge=0, allow_inf_nan=False)]
@@ -81,13 +86,31 @@ class TumorFeatures(QuickFeatures):
     fractal_dimension_worst: NonNegative
 
 
-class PredictionResponse(BaseModel):
+class Prediction(BaseModel):
     prediction: Literal["Benign", "Malignant"]
     confidence: float = Field(description="Model probability of the predicted class")
     probability_benign: float
     probability_malignant: float
+
+
+class PredictionResponse(Prediction):
     features_used: int = Field(description="30 for the full model, 10 for quick")
-    disclaimer: str = (
-        "Experimental machine-learning output for education only. "
-        "It is not a medical diagnosis."
-    )
+    disclaimer: str = DISCLAIMER
+
+
+class RowPrediction(Prediction):
+    row: int = Field(description="1 is the first row under the header")
+
+
+class RowError(BaseModel):
+    row: int
+    problems: list[str]
+
+
+class BatchResponse(BaseModel):
+    total: int = Field(description="Rows in the file, including rows with errors")
+    benign: int
+    malignant: int
+    results: list[RowPrediction]
+    errors: list[RowError]
+    disclaimer: str = DISCLAIMER
