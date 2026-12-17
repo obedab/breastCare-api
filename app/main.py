@@ -2,10 +2,12 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
-from app.api import health
+from app.api import health, predict
 from app.core.config import settings
 from app.ml.loader import load_model
 
@@ -18,7 +20,7 @@ logging.basicConfig(
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Code before `yield` runs once at startup, code after it at shutdown."""
-    app.state.model = load_model(settings.model_path)
+    app.state.model = load_model(settings.model_path, settings.malignant_label)
     yield
 
 
@@ -40,4 +42,13 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+
+@app.exception_handler(RequestValidationError)
+def invalid_input(request: Request, error: RequestValidationError) -> JSONResponse:
+    """Say what is wrong with each field, without repeating the values sent."""
+    detail = [{key: e[key] for key in ("loc", "msg", "type")} for e in error.errors()]
+    return JSONResponse(status_code=422, content={"detail": detail})
+
+
 app.include_router(health.router, prefix="/api")
+app.include_router(predict.router, prefix="/api")

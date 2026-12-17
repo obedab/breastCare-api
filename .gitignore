@@ -22,3 +22,5 @@ venv/
 
 # ML
 ml/notebooks/.ipynb_checkpoints/
+# Temporary model for development only
+models/dev_model.joblib
