@@ -7,6 +7,12 @@ from app.main import app
 from tests.dev_model import build_dev_model
 
 
+@pytest.fixture(autouse=True)
+def temporary_database(tmp_path, monkeypatch):
+    """Keep test predictions out of the real history."""
+    monkeypatch.setattr(settings, "database_path", tmp_path / "test.db")
+
+
 @pytest.fixture
 def model_path(tmp_path, monkeypatch):
     """Point the API at a temporary model file instead of the real one."""

@@ -30,8 +30,9 @@ def test_benign_example(client):
 def test_field_order_does_not_matter(client):
     reversed_example = dict(reversed(EXAMPLE.items()))
     normal = client.post("/api/predict", json=EXAMPLE).json()
+    changed = client.post("/api/predict", json=reversed_example).json()
 
-    assert client.post("/api/predict", json=reversed_example).json() == normal
+    assert changed["probability_malignant"] == normal["probability_malignant"]
 
 
 def test_missing_field(client):

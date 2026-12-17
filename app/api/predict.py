@@ -2,7 +2,9 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, status
 
+from app.db import history
 from app.ml.loader import LoadedModel
+from app.schemas.history import Source
 from app.schemas.prediction import (
     BatchResponse,
     PredictionResponse,
@@ -34,9 +36,17 @@ def get_quick_model(request: Request) -> LoadedModel:
     return require_ready(request.app.state.quick_model)
 
 
-def predict_one(model: LoadedModel, features: QuickFeatures) -> PredictionResponse:
+def predict_one(
+    model: LoadedModel, features: QuickFeatures, source: Source
+) -> PredictionResponse:
+    """Predict one tumor and save the result in the history."""
     [result] = predict_many(model, [features])
-    return PredictionResponse(**result.model_dump(), features_used=len(model.columns))
+    ids = history.save(source, [features], [result])
+    return PredictionResponse(
+        **result.model_dump(),
+        id=ids[0] if ids else None,
+        features_used=len(model.columns),
+    )
 
 
 @router.post("/predict", response_model=PredictionResponse)
@@ -45,7 +55,7 @@ def predict(
     model: Annotated[LoadedModel, Depends(get_full_model)],
 ) -> PredictionResponse:
     """Classify one tumor from its 30 measurements."""
-    return predict_one(model, features)
+    return predict_one(model, features, "advanced")
 
 
 @router.post("/predict/quick", response_model=PredictionResponse)
@@ -54,7 +64,7 @@ def predict_quick(
     model: Annotated[LoadedModel, Depends(get_quick_model)],
 ) -> PredictionResponse:
     """Classify one tumor from 10 measurements. Less accurate than /predict."""
-    return predict_one(model, features)
+    return predict_one(model, features, "quick")
 
 
 @router.post("/predict/batch", response_model=BatchResponse)
@@ -78,6 +88,7 @@ def predict_batch(
         raise HTTPException(422, str(error)) from error
 
     predictions = predict_many(model, list(tumors.values()))
+    history.save("csv", list(tumors.values()), predictions)
     results = [
         RowPrediction(row=row, **prediction.model_dump())
         for row, prediction in zip(tumors, predictions)

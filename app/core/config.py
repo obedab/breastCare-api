@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     model_path: Path = BASE_DIR / "models" / "breastcare_pipeline.joblib"
     quick_model_path: Path = BASE_DIR / "models" / "breastcare_quick_pipeline.joblib"
     metrics_path: Path = BASE_DIR / "models" / "breastcare_metrics.json"
+    database_path: Path = BASE_DIR / "breastcare.db"
     malignant_label: str = "M"  # the label that means malignant in the model
 
 

@@ -94,6 +94,7 @@ class Prediction(BaseModel):
 
 
 class PredictionResponse(Prediction):
+    id: int | None = Field(description="History id, or null if saving failed")
     features_used: int = Field(description="30 for the full model, 10 for quick")
     disclaimer: str = DISCLAIMER
 
