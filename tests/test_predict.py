@@ -6,7 +6,7 @@ from sklearn.datasets import load_breast_cancer
 
 from app.main import app
 from app.ml.loader import FEATURE_NAMES
-from app.schemas.prediction import EXAMPLE
+from app.schemas.prediction import EXAMPLE, QUICK_EXAMPLE
 
 
 def test_malignant_example(client):
@@ -15,6 +15,7 @@ def test_malignant_example(client):
 
     assert response.status_code == 200
     assert body["prediction"] == "Malignant"
+    assert body["features_used"] == 30
     assert body["confidence"] == body["probability_malignant"]
     assert body["probability_benign"] + body["probability_malignant"] == pytest.approx(1)
 
@@ -52,3 +53,16 @@ def test_nan_value(client):
 def test_no_model(model_path):
     with TestClient(app) as client:
         assert client.post("/api/predict", json=EXAMPLE).status_code == 503
+        assert client.post("/api/predict/quick", json=QUICK_EXAMPLE).status_code == 503
+
+
+def test_quick_prediction(client):
+    response = client.post("/api/predict/quick", json=QUICK_EXAMPLE)
+
+    assert response.status_code == 200
+    assert response.json()["prediction"] == "Benign"
+    assert response.json()["features_used"] == 10
+
+
+def test_quick_rejects_the_full_form(client):
+    assert client.post("/api/predict/quick", json=EXAMPLE).status_code == 422

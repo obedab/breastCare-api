@@ -1,4 +1,4 @@
-"""Train, compare and save the BreastCare model.
+"""Train, compare and save the two BreastCare models (30 and 10 features).
 
 Run from the project root: python -m ml.training.train
 """
@@ -34,11 +34,10 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC
 
 from app.core.config import BASE_DIR
-from app.ml.loader import FEATURE_NAMES
+from app.ml.loader import FEATURE_NAMES, QUICK_FEATURE_NAMES
 
 CSV_PATH = BASE_DIR / "ml" / "data" / "Breast_cancer_dataset.csv"
-MODEL_PATH = BASE_DIR / "models" / "breastcare_pipeline.joblib"
-METRICS_PATH = BASE_DIR / "models" / "breastcare_metrics.json"
+MODELS_DIR = BASE_DIR / "models"
 
 SEED = 42
 CV = StratifiedKFold(n_splits=5, shuffle=True, random_state=SEED)
@@ -142,14 +141,8 @@ def test_scores(model, X, y) -> dict:
     }
 
 
-def main() -> None:
-    X, y, source = load_data()
-    X_train, X_test, y_train, y_test = train_test_split(
-        X, y, test_size=0.20, random_state=SEED, stratify=y
-    )
-    print(f"Data: {source}, {len(X)} rows, {X.shape[1]} features")
-    print("Training three models, this can take a few minutes...")
-
+def train_and_select(X_train, X_test, y_train, y_test) -> tuple[object, dict]:
+    """Train the three models, then return the best one and all the scores."""
     models, results = {}, []
     for name, (model, settings) in build_candidates(X_train, y_train).items():
         cv_scores = cross_validation_scores(model, X_train, y_train)
@@ -166,30 +159,56 @@ def main() -> None:
         results,
         key=lambda r: (r["cross_validation"]["recall"], r["cross_validation"]["roc_auc"]),
     )
-
-    joblib.dump(models[best["name"]], MODEL_PATH)
-    METRICS_PATH.write_text(json.dumps({
+    report = {
+        "features": X_train.shape[1],
         "selected_model": best["name"],
+        "models": results,
+    }
+    return models[best["name"]], report
+
+
+def print_report(report: dict) -> None:
+    for part in ("cross_validation", "test"):
+        table = pd.DataFrame({r["name"]: r[part] for r in report["models"]}).T
+        print(f"\n{part.replace('_', ' ').upper()}")
+        print(table[list(SCORING)].astype(float).round(3).to_string())
+    print(f"\nSelected: {report['selected_model']}")
+
+
+def main() -> None:
+    X, y, source = load_data()
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.20, random_state=SEED, stratify=y
+    )
+    metrics = {
         "trained_at": datetime.now(UTC).isoformat(timespec="seconds"),
         "scikit_learn_version": sklearn.__version__,
         "dataset": {
             "source": source,
             "rows": len(X),
-            "features": X.shape[1],
             "benign": int((y == "B").sum()),
             "malignant": int((y == "M").sum()),
             "train_rows": len(X_train),
             "test_rows": len(X_test),
         },
-        "models": results,
-    }, indent=2) + "\n")
+    }
+    print(f"Data: {source}, {len(X)} rows")
 
-    for part in ("cross_validation", "test"):
-        table = pd.DataFrame({r["name"]: r[part] for r in results}).T
-        print(f"\n{part.replace('_', ' ').upper()}")
-        print(table[list(SCORING)].astype(float).round(3).to_string())
-    print(f"\nSelected: {best['name']}")
-    print(f"Saved {MODEL_PATH.name} and {METRICS_PATH.name} in models/")
+    quick_count = len(QUICK_FEATURE_NAMES)  # the first 10 columns
+    for key, count, filename in (
+        ("full", len(FEATURE_NAMES), "breastcare_pipeline.joblib"),
+        ("quick", quick_count, "breastcare_quick_pipeline.joblib"),
+    ):
+        print(f"\n=== {key.upper()} MODEL, {count} features (takes a few minutes) ===")
+        model, metrics[key] = train_and_select(
+            X_train.iloc[:, :count], X_test.iloc[:, :count], y_train, y_test
+        )
+        joblib.dump(model, MODELS_DIR / filename)
+        print_report(metrics[key])
+
+    path = MODELS_DIR / "breastcare_metrics.json"
+    path.write_text(json.dumps(metrics, indent=2) + "\n")
+    print("\nSaved both models and their metrics in models/")
 
 
 if __name__ == "__main__":

@@ -14,12 +14,14 @@ from app.core.config import BASE_DIR
 from app.ml.loader import FEATURE_NAMES
 
 
-def build_dev_model() -> Pipeline:
+def build_dev_model(feature_count: int = 30) -> Pipeline:
     X, y = load_breast_cancer(return_X_y=True, as_frame=True)
     # Same column spelling and B/M labels as the CSV file
     X.columns = [name.replace("concave_points", "concave points") for name in FEATURE_NAMES]
     y = y.map({0: "M", 1: "B"})  # scikit-learn's copy uses 0 for malignant
-    return make_pipeline(StandardScaler(), LogisticRegression()).fit(X, y)
+    return make_pipeline(StandardScaler(), LogisticRegression()).fit(
+        X.iloc[:, :feature_count], y
+    )
 
 
 if __name__ == "__main__":

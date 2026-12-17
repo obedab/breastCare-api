@@ -12,13 +12,15 @@ def model_path(tmp_path, monkeypatch):
     """Point the API at a temporary model file instead of the real one."""
     path = tmp_path / "model.joblib"
     monkeypatch.setattr(settings, "model_path", path)
+    monkeypatch.setattr(settings, "quick_model_path", tmp_path / "quick.joblib")
     monkeypatch.setattr(settings, "malignant_label", "M")
     return path
 
 
 @pytest.fixture
 def client(model_path):
-    """An API client with a working model."""
+    """An API client with both models working."""
     joblib.dump(build_dev_model(), model_path)
+    joblib.dump(build_dev_model(feature_count=10), settings.quick_model_path)
     with TestClient(app) as test_client:  # `with` runs the startup code
         yield test_client

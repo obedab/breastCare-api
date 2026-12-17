@@ -15,4 +15,5 @@ def health_check(request: Request) -> HealthResponse:
         version=settings.app_version,
         environment=settings.environment,
         model_status=request.app.state.model.status,
+        quick_model_status=request.app.state.quick_model.status,
     )

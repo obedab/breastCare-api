@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 
 from app.api import health, predict
 from app.core.config import settings
-from app.ml.loader import load_model
+from app.ml.loader import FEATURE_NAMES, QUICK_FEATURE_NAMES, load_model
 
 logging.basicConfig(
     level=settings.log_level,
@@ -20,7 +20,11 @@ logging.basicConfig(
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Code before `yield` runs once at startup, code after it at shutdown."""
-    app.state.model = load_model(settings.model_path, settings.malignant_label)
+    label = settings.malignant_label
+    app.state.model = load_model(settings.model_path, label, FEATURE_NAMES)
+    app.state.quick_model = load_model(
+        settings.quick_model_path, label, QUICK_FEATURE_NAMES
+    )
     yield
 
 

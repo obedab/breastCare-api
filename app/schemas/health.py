@@ -9,3 +9,4 @@ class HealthResponse(BaseModel):
     version: str
     environment: str
     model_status: Literal["ready", "missing", "error"]
+    quick_model_status: Literal["ready", "missing", "error"]

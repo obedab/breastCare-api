@@ -22,11 +22,21 @@ EXAMPLE = {
     "symmetry_worst": 0.4601, "fractal_dimension_worst": 0.1189,
 }
 
+# The values shown in the dashboard design
+QUICK_EXAMPLE = {
+    "radius_mean": 14.32, "texture_mean": 19.25, "perimeter_mean": 92.41,
+    "area_mean": 642.0, "smoothness_mean": 0.10, "compactness_mean": 0.12,
+    "concavity_mean": 0.08, "concave_points_mean": 0.05,
+    "symmetry_mean": 0.18, "fractal_dimension_mean": 0.06,
+}
 
-class TumorFeatures(BaseModel):
-    """The 30 measurements, in the same order as the dataset columns."""
 
-    model_config = ConfigDict(extra="forbid", json_schema_extra={"example": EXAMPLE})
+class QuickFeatures(BaseModel):
+    """The 10 average measurements used by Quick Input."""
+
+    model_config = ConfigDict(
+        extra="forbid", json_schema_extra={"example": QUICK_EXAMPLE}
+    )
 
     # Average over the cell nuclei in the image
     radius_mean: Positive
@@ -39,6 +49,12 @@ class TumorFeatures(BaseModel):
     concave_points_mean: NonNegative
     symmetry_mean: NonNegative
     fractal_dimension_mean: NonNegative
+
+
+class TumorFeatures(QuickFeatures):
+    """All 30 measurements: the 10 above, then these 20, in dataset order."""
+
+    model_config = ConfigDict(json_schema_extra={"example": EXAMPLE})
 
     # Standard error
     radius_se: NonNegative
@@ -70,6 +86,7 @@ class PredictionResponse(BaseModel):
     confidence: float = Field(description="Model probability of the predicted class")
     probability_benign: float
     probability_malignant: float
+    features_used: int = Field(description="30 for the full model, 10 for quick")
     disclaimer: str = (
         "Experimental machine-learning output for education only. "
         "It is not a medical diagnosis."
