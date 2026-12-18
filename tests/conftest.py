@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 from app.core.config import settings
 from app.main import app
+from tests.auth import sign_in
 from tests.dev_model import build_dev_model
 
 
@@ -29,4 +30,5 @@ def client(model_path):
     joblib.dump(build_dev_model(), model_path)
     joblib.dump(build_dev_model(feature_count=10), settings.quick_model_path)
     with TestClient(app) as test_client:  # `with` runs the startup code
+        sign_in(test_client)
         yield test_client

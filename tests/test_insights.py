@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 from app.core.config import settings
 from app.main import app
+from tests.auth import signed_in_client
 
 
 def test_insights_returns_the_training_results(client):
@@ -21,6 +22,6 @@ def test_model_info(client):
 
 def test_no_metrics(tmp_path, monkeypatch):
     monkeypatch.setattr(settings, "metrics_path", tmp_path / "nothing.json")
-    with TestClient(app) as client:
+    with signed_in_client() as client:
         assert client.get("/api/insights").status_code == 503
         assert client.get("/api/model-info").status_code == 503

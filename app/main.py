@@ -2,13 +2,15 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api import health, history, insights, predict
+from app.api import auth, health, history, insights, predict
+from app.api.auth import current_user
 from app.core.config import settings
+from app.db import users
 from app.db.history import create_table
 from app.ml.loader import (
     FEATURE_NAMES,
@@ -27,6 +29,7 @@ logging.basicConfig(
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Code before `yield` runs once at startup, code after it at shutdown."""
     create_table()
+    users.create_tables()
     label = settings.malignant_label
     app.state.model = load_model(settings.model_path, label, FEATURE_NAMES)
     app.state.quick_model = load_model(
@@ -62,7 +65,12 @@ def invalid_input(request: Request, error: RequestValidationError) -> JSONRespon
     return JSONResponse(status_code=422, content={"detail": detail})
 
 
+# Open to everyone
 app.include_router(health.router, prefix="/api")
-app.include_router(predict.router, prefix="/api")
-app.include_router(insights.router, prefix="/api")
-app.include_router(history.router, prefix="/api")
+app.include_router(auth.router, prefix="/api")
+
+# Only for signed-in users
+signed_in = [Depends(current_user)]
+app.include_router(predict.router, prefix="/api", dependencies=signed_in)
+app.include_router(insights.router, prefix="/api", dependencies=signed_in)
+app.include_router(history.router, prefix="/api", dependencies=signed_in)

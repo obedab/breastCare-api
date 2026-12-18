@@ -22,6 +22,7 @@ class Settings(BaseSettings):
     quick_model_path: Path = BASE_DIR / "models" / "breastcare_quick_pipeline.joblib"
     metrics_path: Path = BASE_DIR / "models" / "breastcare_metrics.json"
     database_path: Path = BASE_DIR / "breastcare.db"
+    session_hours: int = 12  # how long a sign-in lasts
     malignant_label: str = "M"  # the label that means malignant in the model
 
 

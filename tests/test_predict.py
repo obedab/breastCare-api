@@ -5,6 +5,7 @@ from fastapi.testclient import TestClient
 from sklearn.datasets import load_breast_cancer
 
 from app.main import app
+from tests.auth import signed_in_client
 from app.ml.loader import FEATURE_NAMES
 from app.schemas.prediction import EXAMPLE, QUICK_EXAMPLE
 
@@ -52,7 +53,7 @@ def test_nan_value(client):
 
 
 def test_no_model(model_path):
-    with TestClient(app) as client:
+    with signed_in_client() as client:
         assert client.post("/api/predict", json=EXAMPLE).status_code == 503
         assert client.post("/api/predict/quick", json=QUICK_EXAMPLE).status_code == 503
 

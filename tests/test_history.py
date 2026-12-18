@@ -67,7 +67,14 @@ def test_delete_all(saved):
 
 
 def test_prediction_still_works_if_saving_fails(client, tmp_path, monkeypatch):
-    monkeypatch.setattr(settings, "database_path", tmp_path / "no-folder" / "x.db")
+    import sqlite3
+
+    from app.db import history
+
+    def broken():
+        raise sqlite3.OperationalError("disk I/O error")
+
+    monkeypatch.setattr(history, "_connect", broken)
     response = client.post("/api/predict", json=EXAMPLE)
 
     assert response.status_code == 200
