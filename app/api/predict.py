@@ -8,9 +8,9 @@ from app.schemas.history import Source
 from app.schemas.prediction import (
     BatchResponse,
     PredictionResponse,
-    QuickFeatures,
+    QuickRequest,
     RowPrediction,
-    TumorFeatures,
+    TumorRequest,
 )
 from app.services.csv_reader import MAX_BYTES, InvalidCsvError, read_tumors
 from app.services.prediction import predict_many
@@ -37,21 +37,23 @@ def get_quick_model(request: Request) -> LoadedModel:
 
 
 def predict_one(
-    model: LoadedModel, features: QuickFeatures, source: Source
+    model: LoadedModel, features: QuickRequest, source: Source
 ) -> PredictionResponse:
     """Predict one tumor and save the result in the history."""
+    patient_id = features.patient_id or None  # an empty ID means no ID
     [result] = predict_many(model, [features])
-    ids = history.save(source, [features], [result])
+    ids = history.save(source, [features], [result], [patient_id])
     return PredictionResponse(
         **result.model_dump(),
         id=ids[0] if ids else None,
+        patient_id=patient_id,
         features_used=len(model.columns),
     )
 
 
 @router.post("/predict", response_model=PredictionResponse)
 def predict(
-    features: TumorFeatures,
+    features: TumorRequest,
     model: Annotated[LoadedModel, Depends(get_full_model)],
 ) -> PredictionResponse:
     """Classify one tumor from its 30 measurements."""
@@ -60,7 +62,7 @@ def predict(
 
 @router.post("/predict/quick", response_model=PredictionResponse)
 def predict_quick(
-    features: QuickFeatures,
+    features: QuickRequest,
     model: Annotated[LoadedModel, Depends(get_quick_model)],
 ) -> PredictionResponse:
     """Classify one tumor from 10 measurements. Less accurate than /predict."""

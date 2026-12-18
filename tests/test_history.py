@@ -101,3 +101,20 @@ def test_old_database_gets_the_patient_id_column(tmp_path, monkeypatch):
     with sqlite3.connect(path) as db:
         columns = [row[1] for row in db.execute("PRAGMA table_info(predictions)")]
     assert "patient_id" in columns
+
+
+def test_patient_id_of_one_prediction(client):
+    result = client.post("/api/predict", json={**EXAMPLE, "patient_id": " HB-55 "}).json()
+    record = client.get(f"/api/history/{result['id']}").json()
+
+    assert result["patient_id"] == record["patient_id"] == "HB-55"
+    assert record["features"] == EXAMPLE
+
+
+def test_patient_id_is_optional_and_limited(client):
+    blank = {**QUICK_EXAMPLE, "patient_id": "  "}
+
+    assert client.post("/api/predict/quick", json=blank).json()["patient_id"] is None
+    assert client.post("/api/predict/quick", json=QUICK_EXAMPLE).status_code == 200
+    too_long = {**QUICK_EXAMPLE, "patient_id": "x" * 65}
+    assert client.post("/api/predict/quick", json=too_long).status_code == 422

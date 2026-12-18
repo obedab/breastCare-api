@@ -70,7 +70,7 @@ def save(
                     (
                         now, source, result.prediction, result.confidence,
                         result.probability_benign, result.probability_malignant,
-                        tumor.model_dump_json(),
+                        tumor.model_dump_json(exclude={"patient_id"}),
                         patient_id,
                     ),
                 ).lastrowid

@@ -1,6 +1,6 @@
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 DISCLAIMER = (
     "Experimental machine-learning output for education only. "
@@ -10,6 +10,11 @@ DISCLAIMER = (
 # Sizes must be above 0. Other measurements can really be 0 in the dataset.
 Positive = Annotated[float, Field(gt=0, allow_inf_nan=False)]
 NonNegative = Annotated[float, Field(ge=0, allow_inf_nan=False)]
+PatientId = Annotated[
+    str | None,
+    StringConstraints(strip_whitespace=True, max_length=64),
+    Field(description="Hospital case or sample number. Never the patient's name."),
+]
 
 # First row of the Diagnostic dataset. Swagger pre-fills its form with it.
 EXAMPLE = {
@@ -86,6 +91,14 @@ class TumorFeatures(QuickFeatures):
     fractal_dimension_worst: NonNegative
 
 
+class QuickRequest(QuickFeatures):
+    patient_id: PatientId = None
+
+
+class TumorRequest(TumorFeatures):
+    patient_id: PatientId = None
+
+
 class Prediction(BaseModel):
     prediction: Literal["Benign", "Malignant"]
     confidence: float = Field(description="Model probability of the predicted class")
@@ -95,6 +108,7 @@ class Prediction(BaseModel):
 
 class PredictionResponse(Prediction):
     id: int | None = Field(description="History id, or null if saving failed")
+    patient_id: str | None = None
     features_used: int = Field(description="30 for the full model, 10 for quick")
     disclaimer: str = DISCLAIMER
 
