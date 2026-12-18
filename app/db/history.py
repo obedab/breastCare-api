@@ -37,16 +37,25 @@ def create_table() -> None:
                 confidence REAL NOT NULL,
                 probability_benign REAL NOT NULL,
                 probability_malignant REAL NOT NULL,
-                features TEXT NOT NULL
+                features TEXT NOT NULL,
+                patient_id TEXT
             )
         """)
+        # Databases made before the patient ID existed get the new column
+        columns = {row["name"] for row in db.execute("PRAGMA table_info(predictions)")}
+        if "patient_id" not in columns:
+            db.execute("ALTER TABLE predictions ADD COLUMN patient_id TEXT")
 
 
 def save(
-    source: str, tumors: list[QuickFeatures], predictions: list[Prediction]
+    source: str,
+    tumors: list[QuickFeatures],
+    predictions: list[Prediction],
+    patient_ids: list[str | None] | None = None,
 ) -> list[int] | None:
     """Save predictions and return their ids. A failure must not hide the result."""
     now = datetime.now(UTC).isoformat(timespec="seconds")
+    patient_ids = patient_ids or [None] * len(tumors)
     try:
         with _connect() as db:
             return [
@@ -54,16 +63,18 @@ def save(
                     """
                     INSERT INTO predictions (
                         created_at, source, prediction, confidence,
-                        probability_benign, probability_malignant, features
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                        probability_benign, probability_malignant, features,
+                        patient_id
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         now, source, result.prediction, result.confidence,
                         result.probability_benign, result.probability_malignant,
                         tumor.model_dump_json(),
+                        patient_id,
                     ),
                 ).lastrowid
-                for tumor, result in zip(tumors, predictions)
+                for tumor, result, patient_id in zip(tumors, predictions, patient_ids)
             ]
     except sqlite3.Error:
         logger.exception("Could not save the prediction history")
@@ -71,17 +82,28 @@ def save(
 
 
 def find(
-    prediction: str | None, source: str | None, limit: int, offset: int
+    prediction: str | None,
+    source: str | None,
+    patient: str | None,
+    limit: int,
+    offset: int,
 ) -> HistoryPage:
-    """Return one page, newest first. A filter set to None matches everything."""
-    where = "WHERE prediction = ifnull(?, prediction) AND source = ifnull(?, source)"
+    """Return one page, newest first. A filter set to None matches everything.
+
+    patient matches any part of the patient ID, ignoring upper and lower case.
+    """
+    where = (
+        "WHERE prediction = ifnull(?, prediction) AND source = ifnull(?, source) "
+        "AND instr(lower(ifnull(patient_id, '')), lower(ifnull(?, ''))) > 0"
+    )
+    filters = (prediction, source, patient)
     with _connect() as db:
         [total] = db.execute(
-            f"SELECT count(*) FROM predictions {where}", (prediction, source)
+            f"SELECT count(*) FROM predictions {where}", filters
         ).fetchone()
         rows = db.execute(
             f"SELECT * FROM predictions {where} ORDER BY id DESC LIMIT ? OFFSET ?",
-            (prediction, source, limit, offset),
+            (*filters, limit, offset),
         ).fetchall()
     return HistoryPage(total=total, items=[HistoryItem(**row) for row in rows])
 

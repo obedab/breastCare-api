@@ -83,15 +83,16 @@ def predict_batch(
         raise HTTPException(413, "The file is larger than 2 MB.")
 
     try:
-        tumors, errors = read_tumors(content)
+        rows, errors = read_tumors(content)
     except InvalidCsvError as error:
         raise HTTPException(422, str(error)) from error
 
-    predictions = predict_many(model, list(tumors.values()))
-    history.save("csv", list(tumors.values()), predictions)
+    tumors = [row.tumor for row in rows]
+    predictions = predict_many(model, tumors)
+    history.save("csv", tumors, predictions, [row.patient_id for row in rows])
     results = [
-        RowPrediction(row=row, **prediction.model_dump())
-        for row, prediction in zip(tumors, predictions)
+        RowPrediction(row=row.row, patient_id=row.patient_id, **prediction.model_dump())
+        for row, prediction in zip(rows, predictions)
     ]
     malignant = sum(result.prediction == "Malignant" for result in results)
 

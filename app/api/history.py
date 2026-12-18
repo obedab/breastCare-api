@@ -15,11 +15,12 @@ RecordId = Annotated[int, Path(ge=1, le=2**63 - 1)]
 def list_history(
     prediction: Literal["Benign", "Malignant"] | None = None,
     source: Source | None = None,
+    patient: Annotated[str | None, Query(max_length=64)] = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
 ) -> HistoryPage:
-    """Past predictions, newest first."""
-    return history.find(prediction, source, limit, offset)
+    """Past predictions, newest first. patient searches the patient IDs."""
+    return history.find(prediction, source, patient or None, limit, offset)
 
 
 @router.get("/stats", response_model=HistoryStats)

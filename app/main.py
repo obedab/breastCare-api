@@ -40,8 +40,8 @@ app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
     description=(
-        "Educational ML prototype for breast tumor classification. "
-        "Predictions are experimental and not a medical diagnosis."
+        "Clinical decision support for breast tumor classification. "
+        "Predictions support clinicians and do not replace professional diagnosis."
     ),
     lifespan=lifespan,
 )

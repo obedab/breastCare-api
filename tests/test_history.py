@@ -72,3 +72,32 @@ def test_prediction_still_works_if_saving_fails(client, tmp_path, monkeypatch):
 
     assert response.status_code == 200
     assert response.json()["id"] is None
+
+
+def test_search_by_patient_id(client):
+    rows = [",".join(map(str, EXAMPLE.values()))] * 3
+    csv = "patient_id," + ",".join(csv_columns()) + "\n"
+    csv += "\n".join(f"{pid},{row}" for pid, row in zip(["HB-001", "HB-002", "KG-7"], rows))
+    client.post("/api/predict/batch", files={"file": ("tumors.csv", csv)})
+
+    found = client.get("/api/history?patient=hb-").json()
+
+    assert found["total"] == 2
+    assert [item["patient_id"] for item in found["items"]] == ["HB-002", "HB-001"]
+    assert client.get("/api/history?patient=x" + "1" * 64).status_code == 422
+
+
+def test_old_database_gets_the_patient_id_column(tmp_path, monkeypatch):
+    import sqlite3
+
+    from app.db import history
+
+    path = tmp_path / "old.db"
+    with sqlite3.connect(path) as db:
+        db.execute("CREATE TABLE predictions (id INTEGER PRIMARY KEY, features TEXT)")
+    monkeypatch.setattr(settings, "database_path", path)
+    history.create_table()
+
+    with sqlite3.connect(path) as db:
+        columns = [row[1] for row in db.execute("PRAGMA table_info(predictions)")]
+    assert "patient_id" in columns

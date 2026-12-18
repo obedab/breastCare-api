@@ -77,3 +77,31 @@ def test_limits(client, table):
     assert upload(client, too_many).status_code == 422
     assert upload(client, b"x" * (MAX_BYTES + 1)).status_code == 413
     assert upload(client, "a", name="photo.png").status_code == 415
+
+
+def test_patient_ids_come_from_the_id_column(client, table):
+    table["id"] = ["007", "P-102", "", "104"]
+    table.loc[0, "radius_mean"] = ""
+    body = upload(client, table.to_csv(index=False)).json()
+
+    assert [r["patient_id"] for r in body["results"]] == ["P-102", None, "104"]
+    assert body["errors"][0]["patient_id"] == "007"
+
+
+@pytest.mark.parametrize("name", ["Patient ID", "patient-id", "MRN", "Case"])
+def test_other_id_column_names(client, table, name):
+    body = upload(client, table.rename(columns={"id": name}).to_csv(index=False)).json()
+
+    assert body["results"][0]["patient_id"] == "101"
+
+
+def test_first_column_is_used_when_it_has_no_known_name(client, table):
+    content = table.rename(columns={"id": "Hospital number"}).to_csv(index=False)
+
+    assert upload(client, content).json()["results"][0]["patient_id"] == "101"
+
+
+def test_file_without_id_column(client, table):
+    content = table.drop(columns=["id", "diagnosis"]).to_csv(index=False)
+
+    assert upload(client, content).json()["results"][0]["patient_id"] is None

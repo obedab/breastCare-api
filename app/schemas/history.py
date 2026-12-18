@@ -11,6 +11,7 @@ class HistoryItem(Prediction):
     id: int
     created_at: str
     source: Source
+    patient_id: str | None = None
 
 
 class HistoryDetail(HistoryItem):

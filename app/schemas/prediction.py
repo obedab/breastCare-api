@@ -101,10 +101,14 @@ class PredictionResponse(Prediction):
 
 class RowPrediction(Prediction):
     row: int = Field(description="1 is the first row under the header")
+    patient_id: str | None = Field(
+        default=None, description="From the patient ID column of the file, if any"
+    )
 
 
 class RowError(BaseModel):
     row: int
+    patient_id: str | None = None
     problems: list[str]
 
 
